@@ -48,5 +48,10 @@
   },
   "homepage": "https://v3.tichor.com/tichor-studio.html",
   "author": "Tichor Studio",
-  "desktopName": "tichor-studio-desktop.desktop"
+  "desktopName": "tichor-studio-desktop.desktop",
+  "overrides": {
+    "tar": "latest",
+    "minimatch": "latest",
+    "glob": "latest"
+  }
 }
