@@ -28,5 +28,18 @@ assert.match(await run('window.testOutput'),/Syntax OK[\s\S]*Process exited: 0/)
 await run('window.testOutput="";studio.run("run","new.py",[])');
 for(let i=0;i<100;i++){if((await run('window.testOutput')).includes('Process exited:'))break;await new Promise(r=>setTimeout(r,100))}
 assert.match(await run('window.testOutput'),/42[\s\S]*Process exited: 0/);
+await run('studio.save("new.py","print(input())")');
+await run('window.testOutput="";studio.run("run","new.py",[])');
+await run('studio.stdin("Tichor interactive input")');
+for(let i=0;i<100;i++){if((await run('window.testOutput')).includes('Process exited:'))break;await new Promise(r=>setTimeout(r,100))}
+assert.match(await run('window.testOutput'),/Tichor interactive input[\s\S]*Process exited: 0/);
+await run('window.testOutput="";studio.run("debug","new.py",[])');
+await run('studio.stdin("quit")');
+for(let i=0;i<100;i++){if((await run('window.testOutput')).includes('Process exited:'))break;await new Promise(r=>setTimeout(r,100))}
+assert.match(await run('window.testOutput'),/\(Pdb\)[\s\S]*Process exited:/);
+await run('window.testOutput="";studio.run("venv","",[])');
+for(let i=0;i<200;i++){if((await run('window.testOutput')).includes('Process exited:'))break;await new Promise(r=>setTimeout(r,100))}
+assert.match(await run('window.testOutput'),/Process exited: 0/);
+assert.ok(await fs.stat(path.join(root,'.venv','pyvenv.cfg')));
 console.log('Electron runtime smoke checks passed');await fs.rm(root,{recursive:true,force:true});app.exit(0);
 }catch(e){console.error(e);if(root)await fs.rm(root,{recursive:true,force:true}).catch(()=>{});app.exit(1)}})();
