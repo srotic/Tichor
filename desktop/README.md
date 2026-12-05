@@ -1,0 +1,2 @@
+# Tichor Studio Desktop preview 0.1.0
+Run npm install, npm test, npm start from desktop/. Build with npm run build. Native Python, Rscript, Node and Git must be installed separately. This is an unsigned preview, not a production release. No full PTY, debugger, cloud sync, TNI, automatic updates or notebook integration yet. Run only trusted projects.
