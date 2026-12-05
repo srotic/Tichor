@@ -1,0 +1,47 @@
+{
+  "name": "tichor-studio-desktop",
+  "version": "0.1.0",
+  "description": "Tichor Studio desktop preview",
+  "main": "main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --publish never",
+    "test": "node --check main.cjs && node --check preload.cjs && node --check renderer.js"
+  },
+  "dependencies": {
+    "monaco-editor": "0.52.2"
+  },
+  "devDependencies": {
+    "electron": "^42.0.0",
+    "electron-builder": "^26.0.0"
+  },
+  "build": {
+    "appId": "com.tichor.studio",
+    "productName": "Tichor Studio",
+    "files": [
+      "main.cjs",
+      "preload.cjs",
+      "index.html",
+      "renderer.js",
+      "style.css",
+      "node_modules/monaco-editor/min/vs/**/*"
+    ],
+    "win": {
+      "target": "nsis"
+    },
+    "mac": {
+      "target": "dmg",
+      "identity": null
+    },
+    "linux": {
+      "target": [
+        "AppImage",
+        "deb"
+      ],
+      "category": "Development"
+    },
+    "directories": {
+      "output": "dist"
+    }
+  }
+}
