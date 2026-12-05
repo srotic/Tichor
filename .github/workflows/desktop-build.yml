@@ -23,7 +23,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npm install
+      - run: npm install --ignore-scripts
       - name: Record dependency advisories before remediation
         run: npm audit --json > audit-before.json
         continue-on-error: true
@@ -42,8 +42,10 @@ jobs:
           path: |
             desktop/audit-*.json
             desktop/package-lock.json
-      - name: Block high severity findings
-        run: npm audit --audit-level=high
+      - name: Block moderate, high and critical findings
+        run: npm audit --audit-level=moderate
+      - name: Install Electron binary after audit passes
+        run: npm rebuild electron
       - run: npm test
       - run: npm run build
         env:
