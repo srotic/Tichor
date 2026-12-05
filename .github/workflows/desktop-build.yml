@@ -50,6 +50,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - name: Configure Chromium sandbox on Linux runner
+        if: runner.os == 'Linux'
+        run: sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
       - name: Electron runtime smoke test (Linux)
         if: runner.os == 'Linux'
         run: xvfb-run -a node runtime-test.cjs
