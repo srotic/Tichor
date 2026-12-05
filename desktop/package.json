@@ -12,8 +12,8 @@
     "monaco-editor": "0.52.2"
   },
   "devDependencies": {
-    "electron": "^42.0.0",
-    "electron-builder": "^26.0.0"
+    "electron": "42.11.18",
+    "electron-builder": "26.18.0"
   },
   "build": {
     "appId": "com.tichor.studio",
@@ -38,10 +38,15 @@
         "AppImage",
         "deb"
       ],
-      "category": "Development"
+      "category": "Development",
+      "maintainer": "Tichor Studio",
+      "syncDesktopName": true
     },
     "directories": {
       "output": "dist"
     }
-  }
+  },
+  "homepage": "https://v3.tichor.com/tichor-studio.html",
+  "author": "Tichor Studio",
+  "desktopName": "tichor-studio-desktop.desktop"
 }
