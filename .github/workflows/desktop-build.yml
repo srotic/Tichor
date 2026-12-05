@@ -24,6 +24,26 @@ jobs:
         with:
           node-version: '22'
       - run: npm install
+      - name: Record dependency advisories before remediation
+        run: npm audit --json > audit-before.json
+        continue-on-error: true
+      - name: Apply compatible security updates
+        run: npm audit fix --ignore-scripts
+        continue-on-error: true
+      - name: Record remaining advisories
+        run: npm audit --json > audit-after.json
+        continue-on-error: true
+      - name: Record production dependency advisories
+        run: npm audit --omit=dev --json > audit-production.json
+        continue-on-error: true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: desktop-security-audit-${{ matrix.os }}
+          path: |
+            desktop/audit-*.json
+            desktop/package-lock.json
+      - name: Block high severity findings
+        run: npm audit --audit-level=high
       - run: npm test
       - run: npm run build
         env:
