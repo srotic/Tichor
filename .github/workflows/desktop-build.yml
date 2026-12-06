@@ -1,6 +1,11 @@
 name: Tichor Studio Desktop preview
 on:
   workflow_dispatch:
+    inputs:
+      publish_preview:
+        description: 'Publish unsigned public preview after all platform tests pass'
+        type: boolean
+        default: false
   push:
     branches: [v3-development]
     paths:
@@ -81,3 +86,38 @@ jobs:
             desktop/dist/*.AppImage
             desktop/dist/*.deb
           if-no-files-found: error
+  publish-preview:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/v3-development' && inputs.publish_preview == true
+    needs: package
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: tichor-studio-*
+          path: release
+          merge-multiple: true
+      - name: Validate and publish immutable preview assets
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          SOURCE_SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          cd release
+          shopt -s nullglob
+          for ext in exe dmg AppImage deb; do
+            files=( *."$ext" )
+            test "${#files[@]}" -ge 1
+          done
+          sha256sum -- *.exe *.dmg *.AppImage *.deb > SHA256SUMS.txt
+          tag="studio-v0.1.0-preview-${SOURCE_SHA:0:12}"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to replace assets."
+            exit 1
+          fi
+          gh release create "$tag" --target "$SOURCE_SHA" --prerelease --draft --title "Tichor Studio 0.1.0 Public Preview" --notes "Experimental desktop preview. Windows and macOS installers are not production-signed or notarized. CI runtime smoke tests passed on all three operating systems; installed-package testing is not yet complete. Python, R and Node execution require local interpreters. Verify SHA256SUMS.txt before installation. Source commit: $SOURCE_SHA."
+          gh release upload "$tag" -- *.exe *.dmg *.AppImage *.deb SHA256SUMS.txt
+          gh release edit "$tag" --draft=false
