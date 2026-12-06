@@ -87,7 +87,7 @@ jobs:
             desktop/dist/*.deb
           if-no-files-found: error
   publish-preview:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/v3-development' && inputs.publish_preview == true
+    if: github.ref == 'refs/heads/v3-development' && ((github.event_name == 'workflow_dispatch' && inputs.publish_preview == true) || (github.event_name == 'push' && contains(github.event.head_commit.message, '[publish-studio-preview]')))
     needs: package
     runs-on: ubuntu-latest
     permissions:
