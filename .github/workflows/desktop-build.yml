@@ -52,7 +52,17 @@ jobs:
           python-version: '3.12'
       - name: Configure Chromium sandbox on Linux runner
         if: runner.os == 'Linux'
-        run: sudo chown root:root node_modules/electron/dist/chrome-sandbox && sudo chmod 4755 node_modules/electron/dist/chrome-sandbox
+        shell: bash
+        run: |
+          set -euo pipefail
+          node node_modules/electron/install.js
+          ELECTRON_BINARY="$(node -p "require('electron')")"
+          SANDBOX_HELPER="$(dirname "$ELECTRON_BINARY")/chrome-sandbox"
+          test -x "$ELECTRON_BINARY"
+          test -f "$SANDBOX_HELPER"
+          sudo chown root:root "$SANDBOX_HELPER"
+          sudo chmod 4755 "$SANDBOX_HELPER"
+          stat "$SANDBOX_HELPER"
       - name: Electron runtime smoke test (Linux)
         if: runner.os == 'Linux'
         run: xvfb-run -a node runtime-test.cjs
