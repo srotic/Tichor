@@ -35,7 +35,8 @@ for j,w in enumerate(words):
   o.hide_render=v;o.keyframe_insert(data_path='hide_render',frame=f)
  for f,z in [(start,1.65),(start+30,1.8),(end,1.65)]:
   head.location.z=z;head.keyframe_insert(data_path='location',frame=f)
-s.render.engine='BLENDER_EEVEE' if bpy.app.version<(4,2,0) else 'BLENDER_EEVEE_NEXT'
+engines=bpy.types.RenderSettings.bl_rna.properties['engine'].enum_items.keys()
+s.render.engine='BLENDER_EEVEE_NEXT' if 'BLENDER_EEVEE_NEXT' in engines else 'BLENDER_EEVEE'
 s.render.resolution_x=960;s.render.resolution_y=540;s.render.resolution_percentage=100;s.render.fps=12;s.frame_start=1;s.frame_end=len(words)*72
 s.render.image_settings.file_format='PNG';os.makedirs('frames-'+episode,exist_ok=True);s.render.filepath=os.path.abspath('frames-'+episode+'/frame')
 bpy.ops.render.render(animation=True)
