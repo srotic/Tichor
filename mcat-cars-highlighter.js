@@ -33,7 +33,7 @@
  function current(){if(!records[passage]||typeof records[passage]!=='object')records[passage]={};return records[passage]}
  function persist(){try{localStorage.setItem(STORE,JSON.stringify(records))}catch{}}
  function status(t){const message=$('highlight-status');if(message)message.textContent=t}
- function chooseColor(value){if(!allowed.has(value))return;color=value;document.querySelectorAll('[data-hl-color]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.hlColor===value)));status('Selected '+value+'. Select passage text, then click Highlight.')}
+ function chooseColor(value){if(!allowed.has(value))return;color=value;document.querySelectorAll('[data-hl-color]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.hlColor===value)));status('Select text and press Alt+H.')}
  function selectionSpans(){
   const sel=window.getSelection?.();
   if(!sel||sel.isCollapsed||!sel.rangeCount||!root)return [];
@@ -111,7 +111,7 @@
   root.addEventListener('keyup',capture);
   root.addEventListener('touchend',()=>{setTimeout(capture,0)});
   toolbar.querySelectorAll('[data-hl-color]').forEach(b=>b.addEventListener('click',()=>chooseColor(b.dataset.hlColor)));
-  $('highlight-add').addEventListener('click',()=>apply(color));
+  $('highlight-add').addEventListener('mousedown',e=>e.preventDefault());$('highlight-add').addEventListener('click',()=>apply($('highlight-mode').value==='erase'?null:'yellow'));document.addEventListener('keydown',e=>{if(e.altKey&&e.key.toLowerCase()==='h'&&document.body.classList.contains('exam-active')){e.preventDefault();if(selectionSpans().length||pending)apply($('highlight-mode').value==='erase'?null:'yellow');else $('highlight-mode').focus()}});
   $('highlight-remove').addEventListener('click',()=>apply(null));
   $('highlight-clear').addEventListener('click',clearPassage);
   $('highlight-undo').addEventListener('click',undoLast);
