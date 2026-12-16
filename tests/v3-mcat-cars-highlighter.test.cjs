@@ -7,7 +7,11 @@ const read=p=>fs.readFileSync(path.join(root,p),'utf8');
 test('MCAT CARS passage UI exposes selection highlighter controls',()=>{
  const html=read('mcat-cars.html');
  for(const id of ['cars-highlight-toolbar','highlight-add','highlight-remove','highlight-undo','highlight-clear','highlight-status','passage-body'])assert.match(html,new RegExp('id="'+id+'"'));
- for(const color of ['yellow','mint','pink'])assert.match(html,new RegExp('data-hl-color="'+color+'"'));
+ assert.match(html, /id="highlight-mode"/);
+ assert.match(html, /<option value="yellow">Highlight/);
+ assert.match(html, /<option value="erase">Remove Highlight/);
+ assert.doesNotMatch(html, /<button[^>]+data-hl-color="(?:mint|pink)"/);
+ assert.match(html, /id="strike-tool"/);
  assert.ok(html.indexOf('mcat-cars-highlighter.js')<html.indexOf('mcat-cars-app.js'));
  assert.match(html,/cars-highlight-yellow/);
  assert.match(html,/cars-highlight-mint/);
