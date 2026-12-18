@@ -42,21 +42,30 @@ footer{padding:16px 18px 21px!important;color:#abc1d0!important}
  .shell .launch{min-height:57px!important}
 }
 @media(prefers-reduced-motion:reduce){.shell .launch{transition:none!important}.shell .launch:hover{transform:none!important}}
+</style><style id="tc-inline-install-style">
+#tichor-install-banner{margin:20px auto 0;padding-top:13px;border-top:1px solid rgba(174,215,230,.22);text-align:left;color:#d7e6ed;font:13px/1.45 system-ui,-apple-system,Segoe UI,sans-serif;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+#tichor-install-banner p{margin:0;flex:1 1 160px}
+#tichor-install-banner .install-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#tichor-install-banner button{min-height:40px;font:600 .8rem system-ui;cursor:pointer;border-radius:7px;padding:7px 11px}
+#tichor-install-banner button:focus-visible{outline:2px solid #aef5ed;outline-offset:3px}
+#tichor-install-banner .install-primary{color:#aef5ed;border:1px solid rgba(174,245,237,.4);background:transparent}
+#tichor-install-banner .install-dismiss{color:#bdcbd4;border:0;background:transparent;padding-inline:6px}
+#tichor-install-banner .install-primary:hover,#tichor-install-banner .install-dismiss:hover{background:#ffffff12}
 </style></head><body><main class="shell"><div class="mark"><img src="icon-192.png?v=metallic-20261116-v2" alt="TichorConnect metallic T and DNA icon"></div><h1>Welcome to <span>TichorConnect</span></h1><p class="tag">Every Connection Matters.</p><p class="intro">Private messaging, voice and video calls, translation, and everyday productivity tools—all in one place.</p><a class="button primary launch" href="chat.html">Open TichorConnect</a><p class="note">Connect. Communicate. Get things done.</p></main><footer>© TichorConnect · Every Connection Matters.</footer><script>if('serviceWorker' in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});</script><script id="tichor-pwa-install-v2">
 (()=>{let deferred=null;const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const ios=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-const box=document.createElement('aside');box.id='tichor-install-banner';box.setAttribute('aria-label','Install TichorConnect');box.style.cssText='position:fixed;bottom:calc(16px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);width:min(92vw,430px);z-index:99990;background:#103c2c;color:white;border:1px solid #d7b76a;border-radius:14px;padding:14px;box-shadow:0 8px 30px #0007;font:14px system-ui;display:none';
-const label=document.createElement('p');label.style.cssText='margin:0 0 10px;line-height:1.5';
-const primary=document.createElement('button');primary.type='button';primary.style.cssText='margin:0 8px 0 0;padding:9px 14px;background:#d7b76a;color:#103c2c;border:0;border-radius:8px;font-weight:700';
-const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Not now';dismiss.style.cssText='margin:0;padding:9px;background:transparent;color:white;border:1px solid #aaa;border-radius:8px';
-box.append(label,primary,dismiss);
-const isHidden=()=>standalone()||sessionStorage.getItem('tichor-install-dismissed')==='1';
-const instructions=()=>{label.textContent='On iPhone: tap the browser Share icon (square with an upward arrow), choose Add to Home Screen, then tap Add. If that option is missing, open chat.tichor.com in Safari and use Share → Add to Home Screen.';primary.textContent='Got it'};
-const show=()=>{if(isHidden())return;if(ios){label.textContent='Add TichorConnect to your iPhone Home Screen. iOS requires a few browser steps; this button cannot install the app automatically.';primary.textContent='Show installation steps';box.style.display='block'}else if(deferred){label.textContent='Install TichorConnect for quick home-screen access.';primary.textContent='Install app';box.style.display='block'}};
+const box=document.createElement('aside');box.id='tichor-install-banner';box.setAttribute('aria-label','Install TichorConnect');box.style.display='none';
+const label=document.createElement('p');label.setAttribute('aria-live','polite');
+const primary=document.createElement('button');primary.type='button';primary.className='install-primary';
+const dismiss=document.createElement('button');dismiss.type='button';dismiss.textContent='Not now';dismiss.className='install-dismiss';
+const actions=document.createElement('div');actions.className='install-actions';actions.append(primary,dismiss);box.append(label,actions);
+let dismissed=false;try{dismissed=sessionStorage.getItem('tichor-install-dismissed')==='1'}catch{}const isHidden=()=>standalone()||dismissed;
+const instructions=()=>{label.textContent='On iPhone: tap the browser Share icon (square with an upward arrow), choose Add to Home Screen, then tap Add. If that option is missing, open this page in Safari and use Share → Add to Home Screen.';primary.textContent='Got it'};
+const show=()=>{if(isHidden())return;if(ios){label.textContent='Add TichorConnect to your Home Screen.';primary.textContent='How to install';box.style.display='flex'}else if(deferred){label.textContent='Install for quick access.';primary.textContent='Install app';box.style.display='flex'}};
 primary.onclick=async()=>{if(ios){if(primary.textContent==='Got it'){box.style.display='none'}else instructions();return}if(deferred){const prompt=deferred;deferred=null;box.style.display='none';await prompt.prompt()}};
-dismiss.onclick=()=>{sessionStorage.setItem('tichor-install-dismissed','1');box.style.display='none'};
+dismiss.onclick=()=>{dismissed=true;try{sessionStorage.setItem('tichor-install-dismissed','1')}catch{}box.style.display='none'};
 window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();deferred=e;show()});
 window.addEventListener('appinstalled',()=>{deferred=null;box.style.display='none'});
-const mount=()=>{document.body.append(box);show()};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
+const mount=()=>{(document.querySelector('.shell')||document.body).append(box);show()};if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',mount,{once:true});else mount();
 })();
 </script></body></html>
