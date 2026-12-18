@@ -8,10 +8,11 @@
   return;
  }
  const EXAMS=new Map(RELEASE.forms.map(f=>[f.number,f.passages]));
+ const FORM_REVISIONS=new Map(RELEASE.forms.map(f=>[f.number,f.revision]));
  const BANK=RELEASE.forms.flatMap(f=>f.passages);
  // Initialize the passage highlighter before the exam reader mounts its first passage.
  window.CarsHighlighter?.init();
- const STORE='tichor-cars-practice-v1',ROTATE='tichor-cars-rotation:'+RELEASE.revision;
+ const STORE='tichor-cars-practice-v1',ROTATE='tichor-cars-rotation:';
  let history=[];try{history=JSON.parse(localStorage.getItem(STORE)||'[]');if(!Array.isArray(history))history=[]}catch{history=[]}
  const exam={items:[],answers:[],flags:new Set(),index:0,timed:true,tutor:false,seconds:0,started:0,interval:null,submitted:false,scope:'one',examNumber:1};
  $('passage-count').textContent=BANK.length;$('question-count').textContent=BANK.reduce((n,p)=>n+p.q.length,0);
@@ -22,9 +23,10 @@
   option.disabled=!available;$('exam-select').add(option);
  }
  $('exam-select').value=String(RELEASE.forms[0].number);
- $('release-note').textContent=EXAMS.size+' of '+RELEASE.targetExamCount+' independent exams released. Exams '+(EXAMS.size+1)+'–'+RELEASE.targetExamCount+' are temporarily unavailable while being independently rewritten; the older repetitive versions are not offered as full exams.';
+ $('release-note').textContent=EXAMS.size===RELEASE.targetExamCount?'All '+EXAMS.size+' independent exams are available: '+BANK.length+' passages and '+BANK.reduce((n,p)=>n+p.q.length,0)+' questions. Each full section contains 53 questions.':EXAMS.size+' of '+RELEASE.targetExamCount+' independent exams released.';
  $('begin').disabled=false;
- const best=()=>{const revised=history.filter(x=>x.release===RELEASE.revision);$('best').textContent=revised.length?Math.max(...revised.map(x=>x.accuracy))+'%':'—'};best();
+ const isCurrent=r=>r.release===RELEASE.revision||(r.release==='20261218-independent-v1'&&Number(r.examNumber||1)>=1&&Number(r.examNumber||1)<=4);
+ const best=()=>{const revised=history.filter(isCurrent);$('best').textContent=revised.length?Math.max(...revised.map(x=>x.accuracy))+'%':'—'};best();
  function view(id){document.body.classList.toggle('exam-active',id==='exam'&&exam.items.length>0);
   document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===id));
   document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.view===id)));
@@ -44,7 +46,7 @@
   if(!bank)return [];
   if(scope==='full')return bank.map((p,i)=>({p,index:(examNumber-1)*9+i}));
   const size=scope==='three'?3:1;
-  const rotationKey=ROTATE+':exam:'+examNumber;
+  const rotationKey=ROTATE+(examNumber===1?'20261218-independent-v1':FORM_REVISIONS.get(examNumber))+':exam:'+examNumber;
   let pointer=0;try{pointer=Number(localStorage.getItem(rotationKey)||'0')||0}catch{}
   const result=Array.from({length:size},(_,i)=>({p:bank[(pointer+i)%bank.length],index:(examNumber-1)*9+(pointer+i)%bank.length}));
   try{localStorage.setItem(rotationKey,String((pointer+size)%bank.length))}catch{}
@@ -77,7 +79,7 @@
    displayed.replaceChildren();
    for(const para of p.text.trim().split(/\n\s*\n/)){const el=document.createElement('p');el.textContent=para;displayed.append(el)}
    displayed.dataset.passageKey=String(entry.passageIndex);
-   window.CarsHighlighter?.showPassage(entry.passageIndex<9?entry.passageIndex:RELEASE.revision+':'+entry.passageIndex);
+   window.CarsHighlighter?.showPassage(entry.passageIndex<9?entry.passageIndex:FORM_REVISIONS.get(Math.floor(entry.passageIndex/9)+1)+':'+entry.passageIndex);
    document.querySelector('.reading-pane').scrollTop=0;
   }
   $('q-position').textContent='Question '+(exam.index+1)+' of '+exam.items.length;
@@ -143,7 +145,7 @@
  function renderHistory(){
   const el=$('history');el.replaceChildren();
   if(!history.length){const p=document.createElement('p');p.textContent='No CARS practice completed yet. Finish a passage to start tracking accuracy.';el.append(p);return}
-  for(const r of history){const card=document.createElement('article');const h=document.createElement('strong');h.textContent=r.correct+'/'+r.total+' correct · '+r.accuracy+'%';const desc=document.createElement('p');desc.textContent=(r.release===RELEASE.revision?'':'Previous bank · ')+'Exam '+(r.examNumber||1)+' · '+(r.scope==='full'?'Full 9-passage section':r.scope==='three'?'3-passage set':'Single passage')+' · '+new Date(r.date).toLocaleString()+' · '+Math.floor(r.elapsed/60)+' min';card.append(h,desc);el.append(card)}
+  for(const r of history){const card=document.createElement('article');const h=document.createElement('strong');h.textContent=r.correct+'/'+r.total+' correct · '+r.accuracy+'%';const desc=document.createElement('p');desc.textContent=(isCurrent(r)?'':'Previous bank · ')+'Exam '+(r.examNumber||1)+' · '+(r.scope==='full'?'Full 9-passage section':r.scope==='three'?'3-passage set':'Single passage')+' · '+new Date(r.date).toLocaleString()+' · '+Math.floor(r.elapsed/60)+' min';card.append(h,desc);el.append(card)}
  }
  $('clear-history').onclick=()=>{if(!confirm('Clear locally stored CARS scores?'))return;history=[];try{localStorage.removeItem(STORE)}catch{};best();renderHistory()};
 })();

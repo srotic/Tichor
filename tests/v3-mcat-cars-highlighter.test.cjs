@@ -22,14 +22,16 @@ test('MCAT CARS passage UI exposes selection highlighter controls',()=>{
  // passages use a release-scoped ID to prevent stale highlights from appearing.
  const call=app.match(/CarsHighlighter\?\.showPassage\(([^\r\n]+)\);/);
  assert.ok(call,'Rendering a passage must notify the highlighter');
- const key=new Function('entry','RELEASE','return ('+call[1]+');');
- const release={revision:'release-a'};
+ const key=new Function('entry','FORM_REVISIONS','return ('+call[1]+');');
+ const release=new Map([[2,'release-a'],[5,'release-b']]);
  assert.equal(key({passageIndex:0},release),0);
  assert.equal(key({passageIndex:8},release),8);
  assert.equal(key({passageIndex:9},release),'release-a:9');
  assert.equal(key({passageIndex:10},release),'release-a:10');
- assert.notEqual(key({passageIndex:9},release),key({passageIndex:9},{revision:'release-b'}));
+ assert.notEqual(key({passageIndex:9},release),key({passageIndex:9},new Map([[2,'release-b']])));
  assert.ok(html.indexOf('mcat-cars-independent-release.js')<html.indexOf('mcat-cars-app.js'));
+ assert.equal(key({passageIndex:36},release),'release-b:36');
+ assert.match(app,/All '\+EXAMS.size\+' independent exams are available/);
 });
 test('CARS highlights merge, recolor and erase precise offsets',()=>{
  const source=read('mcat-cars-highlighter.js');
@@ -62,9 +64,11 @@ test('Independent CARS forms are validated and unavailable forms fail closed',()
  new Function('window',read('mcat-cars-independent-release.js'))(win);
  const {TICHOR_CARS_RELEASE:release,tcValidateCarsRelease:validate}=win;
  assert.ok(validate(release),'Release must pass data validation');
- assert.ok(release.forms.length>0&&release.forms.length<=release.targetExamCount);
+ assert.equal(release.targetExamCount,10);
+ assert.deepEqual(release.forms.map(f=>f.number),[1,2,3,4,5,6,7,8,9,10]);
+ assert.equal(release.forms.flatMap(f=>f.passages).length,90);
  const all=release.forms.flatMap(f=>f.passages.flatMap(p=>p.q));
- assert.equal(all.length,release.forms.length*53);
+ assert.equal(all.length,530);
  assert.equal(new Set(all.map(q=>q[0])).size,all.length);
  for(const form of release.forms){
   assert.equal(form.passages.length,9);
@@ -78,6 +82,8 @@ test('Independent CARS forms are validated and unavailable forms fail closed',()
  const malformed=structuredClone(release);
  malformed.forms[0].passages[0].q.pop();
  assert.equal(validate(malformed),false,'A short exam must fail validation');
+ const missing=structuredClone(release);missing.forms.pop();
+ assert.equal(validate(missing),false,'A missing form must fail a complete release');
  const duplicate=structuredClone(release);
  duplicate.forms[0].passages[0].q[1][0]=duplicate.forms[0].passages[0].q[0][0];
  assert.equal(validate(duplicate),false,'A duplicate stem must fail validation');
@@ -106,4 +112,42 @@ test('Full-length MCAT simulator sources CARS from the validated shared bank wit
   assert.ok(questions.every(q=>q.options.length===4&&q.options.includes(q.answer)&&q.why.includes('Incorrect:')));
  }
  assert.throws(()=>questionsFor({key:'cars',count:53},release.targetExamCount+1),/unavailable/i);
+});
+
+
+test('CARS practice setup exposes ten enabled independent exam choices and correct totals',()=>{
+ const win={};new Function('window',read('mcat-cars-independent-release.js'))(win);
+ const nodes=new Map();
+ const get=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',disabled:true,options:[],add(o){this.options.push(o)},addEventListener(){}});return nodes.get(id)};
+ const doc={getElementById:get,querySelectorAll:()=>[],addEventListener(){}};
+ function Option(text,value){this.text=text;this.value=value;this.disabled=false}
+ const history=[{release:'20261218-independent-v1',examNumber:3,accuracy:91},{release:'previous',examNumber:1,accuracy:100}];
+ new Function('window','document','localStorage','Option',read('mcat-cars-app.js'))(win,doc,{getItem:()=>JSON.stringify(history)},Option);
+ assert.equal(get('passage-count').textContent,90);
+ assert.equal(get('question-count').textContent,530);
+ assert.equal(get('exam-count').textContent,10);
+ assert.equal(get('exam-select').options.length,10);
+ assert.ok(get('exam-select').options.every(o=>!o.disabled&&!/rewrit/i.test(o.text)));
+ assert.match(get('release-note').textContent,/All 10 independent exams are available/);
+ assert.equal(get('begin').disabled,false);
+ assert.equal(get('best').textContent,'91%','An unchanged earlier exam result should remain comparable');
+});
+
+test('Complete release rejects near-copy passages and contains the target skill mix and balanced answer positions',()=>{
+ const win={};new Function('window',read('mcat-cars-independent-release.js'))(win);
+ const release=win.TICHOR_CARS_RELEASE;
+ const mix=qs=>qs.reduce((acc,q)=>(acc[q[3]]=(acc[q[3]]||0)+1,acc),{});
+ for(const f of release.forms){
+  const qs=f.passages.flatMap(p=>p.q),positions=[0,0,0,0];
+  qs.forEach(q=>positions[q[2]]++);
+  assert.deepEqual([...positions].sort((a,b)=>a-b),[13,13,13,14]);
+  if(f.number>1)assert.deepEqual(mix(qs),{'Comprehension':16,'Within the Text':16,'Beyond the Text':21});
+ }
+ const shingles=s=>{const w=s.toLowerCase().normalize('NFKC').match(/[\p{L}\p{N}]+/gu)||[];return new Set(w.slice(0,-4).map((_,i)=>w.slice(i,i+5).join(' ')))};
+ const items=release.forms.flatMap(f=>f.passages.map(p=>({title:p.title,set:shingles(p.text)})));
+ for(let i=0;i<items.length;i++)for(let j=i+1;j<items.length;j++){
+  const a=items[i],b=items[j],overlap=[...a.set].filter(x=>b.set.has(x)).length;
+  const score=overlap/(a.set.size+b.set.size-overlap);
+  assert.ok(score<0.2,'Excessively similar passages: '+a.title+' / '+b.title);
+ }
 });
