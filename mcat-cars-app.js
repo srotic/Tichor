@@ -1,20 +1,30 @@
 'use strict';
 (()=> {
- const base=(window.TICHOR_CARS_BANK||[]).map(p=>({...p,q:p.q.map(q=>q.length===8?[q[0],q.slice(1,5),q[5],q[6],q[7]]:q)}));
- const EXAMS=[base,...Array.from({length:9},(_,i)=>window.TICHOR_CARS_EXAMS?.[i+1]||[])];
- const BANK=EXAMS.flat();
+ const RELEASE=window.TICHOR_CARS_RELEASE;
  const $=id=>document.getElementById(id);
- if(EXAMS.length!==10||EXAMS.some(group=>!Array.isArray(group)||group.length!==9||group.reduce((n,p)=>n+p.q.length,0)!==53)||new Set(BANK.map(p=>p.title)).size!==90){
-  $('status').textContent='Question bank could not load. Refresh the page.';return;
+ if(!window.tcValidateCarsRelease?.(RELEASE)){
+  $('status').textContent='Independent question bank could not load. Refresh the page.';
+  $('release-note').textContent='Exam bank unavailable: validation failed. No repeated or fallback questions will be served.';
+  return;
  }
+ const EXAMS=new Map(RELEASE.forms.map(f=>[f.number,f.passages]));
+ const BANK=RELEASE.forms.flatMap(f=>f.passages);
  // Initialize the passage highlighter before the exam reader mounts its first passage.
  window.CarsHighlighter?.init();
- const STORE='tichor-cars-practice-v1',ROTATE='tichor-cars-rotation-v1';
+ const STORE='tichor-cars-practice-v1',ROTATE='tichor-cars-rotation:'+RELEASE.revision;
  let history=[];try{history=JSON.parse(localStorage.getItem(STORE)||'[]');if(!Array.isArray(history))history=[]}catch{history=[]}
  const exam={items:[],answers:[],flags:new Set(),index:0,timed:true,tutor:false,seconds:0,started:0,interval:null,submitted:false,scope:'one',examNumber:1};
  $('passage-count').textContent=BANK.length;$('question-count').textContent=BANK.reduce((n,p)=>n+p.q.length,0);
- for(let n=1;n<=10;n++)$('exam-select').add(new Option('Exam '+n+' · 9 passages / 53 questions',String(n)));
- const best=()=>{$('best').textContent=history.length?Math.max(...history.map(x=>x.accuracy))+'%':'—'};best();
+ $('exam-count').textContent=EXAMS.size;
+ for(let n=1;n<=RELEASE.targetExamCount;n++){
+  const available=EXAMS.has(n);
+  const option=new Option('Exam '+n+(available?' · 9 passages / 53 questions':' · being independently rewritten'),String(n));
+  option.disabled=!available;$('exam-select').add(option);
+ }
+ $('exam-select').value=String(RELEASE.forms[0].number);
+ $('release-note').textContent=EXAMS.size+' of '+RELEASE.targetExamCount+' independent exams released. Exams '+(EXAMS.size+1)+'–'+RELEASE.targetExamCount+' are temporarily unavailable while being independently rewritten; the older repetitive versions are not offered as full exams.';
+ $('begin').disabled=false;
+ const best=()=>{const revised=history.filter(x=>x.release===RELEASE.revision);$('best').textContent=revised.length?Math.max(...revised.map(x=>x.accuracy))+'%':'—'};best();
  function view(id){document.body.classList.toggle('exam-active',id==='exam'&&exam.items.length>0);
   document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id===id));
   document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected',String(b.dataset.view===id)));
@@ -30,7 +40,8 @@
   if(exam.timed&&remaining===0)finish(true);
  }
  function pickPassages(scope,examNumber){
-  const bank=EXAMS[examNumber-1];
+  const bank=EXAMS.get(examNumber);
+  if(!bank)return [];
   if(scope==='full')return bank.map((p,i)=>({p,index:(examNumber-1)*9+i}));
   const size=scope==='three'?3:1;
   const rotationKey=ROTATE+':exam:'+examNumber;
@@ -42,7 +53,8 @@
  function start(){
   if(exam.items.length&&!exam.submitted&&!confirm('Discard the current practice session and begin again?'))return;
   if(exam.interval)clearInterval(exam.interval);
-  const scope=$('scope').value;const examNumber=Number($('exam-select').value)||1;const selected=pickPassages(scope,examNumber);
+  const scope=$('scope').value;const examNumber=Number($('exam-select').value);const selected=pickPassages(scope,examNumber);
+  if(!selected.length){$('release-note').textContent='Selected exam is not released. Choose an available exam.';return;}
   exam.examNumber=examNumber;
   document.getElementById('passage-body').dataset.passageKey='';
   exam.scope=scope;exam.timed=$('clockmode').value==='timed';exam.tutor=$('feedback').value==='tutor';
@@ -65,7 +77,7 @@
    displayed.replaceChildren();
    for(const para of p.text.trim().split(/\n\s*\n/)){const el=document.createElement('p');el.textContent=para;displayed.append(el)}
    displayed.dataset.passageKey=String(entry.passageIndex);
-   window.CarsHighlighter?.showPassage(entry.passageIndex);
+   window.CarsHighlighter?.showPassage(entry.passageIndex<9?entry.passageIndex:RELEASE.revision+':'+entry.passageIndex);
    document.querySelector('.reading-pane').scrollTop=0;
   }
   $('q-position').textContent='Question '+(exam.index+1)+' of '+exam.items.length;
@@ -84,7 +96,13 @@
    b.addEventListener('click',()=>{if($('strike-tool').getAttribute('aria-pressed')==='true'){const s=exam.eliminated[exam.index];if(s.has(i))s.delete(i);else s.add(i)}else exam.answers[exam.index]=exam.answers[exam.index]===i?null:i;render()});holder.append(b);
   }
   $('explanation').classList.toggle('hide',!reveal);
-  $('explanation').textContent=reveal?((picked===q[2]?'Correct. ':'Correct answer: '+('ABCD'[q[2]])+'. ')+q[4]):'';
+  const explanation=$('explanation');explanation.replaceChildren();
+  if(reveal){
+   const heading=document.createElement('strong');heading.textContent=picked===q[2]?'Correct — '+('ABCD'[q[2]])+'.':'Correct answer: '+('ABCD'[q[2]])+'.';
+   explanation.append(heading);const reasons=document.createElement('ol');reasons.className='option-rationales';reasons.type='A';
+   q[1].forEach((choice,i)=>{const li=document.createElement('li');li.className=i===q[2]?'right-rationale':'';const tag=document.createElement('strong');tag.textContent=(i===q[2]?'Correct: ':'Incorrect: ')+choice+'. ';li.append(tag,document.createTextNode(q[5][i]));reasons.append(li)});
+   explanation.append(reasons);
+  }
   $('prev').disabled=exam.index===0;
   $('next').textContent=exam.index===exam.items.length-1?'Review / submit':'Next →';
   $('progress').style.width=Math.round(exam.answers.filter(x=>x!==null).length/exam.items.length*100)+'%';
@@ -111,7 +129,7 @@
   const elapsed=Math.floor((Date.now()-exam.started)/1000);
   const byType={};
   exam.items.forEach((e,i)=>{const k=e.q[3];byType[k]??={right:0,total:0};byType[k].total++;if(exam.answers[i]===e.q[2])byType[k].right++});
-  const record={date:new Date().toISOString(),correct,total,accuracy,elapsed,scope:exam.scope,examNumber:exam.examNumber,byType};
+  const record={date:new Date().toISOString(),correct,total,accuracy,elapsed,scope:exam.scope,examNumber:exam.examNumber,release:RELEASE.revision,byType};
   history.unshift(record);history=history.slice(0,30);try{localStorage.setItem(STORE,JSON.stringify(history))}catch{};best();
   const el=$('result');el.classList.remove('hide');el.replaceChildren();
   const title=document.createElement('h2');title.textContent='Exam '+exam.examNumber+' · '+(timedOut?'Time expired — CARS results':'CARS practice results');el.append(title);
@@ -125,7 +143,7 @@
  function renderHistory(){
   const el=$('history');el.replaceChildren();
   if(!history.length){const p=document.createElement('p');p.textContent='No CARS practice completed yet. Finish a passage to start tracking accuracy.';el.append(p);return}
-  for(const r of history){const card=document.createElement('article');const h=document.createElement('strong');h.textContent=r.correct+'/'+r.total+' correct · '+r.accuracy+'%';const desc=document.createElement('p');desc.textContent='Exam '+(r.examNumber||1)+' · '+(r.scope==='full'?'Full 9-passage section':r.scope==='three'?'3-passage set':'Single passage')+' · '+new Date(r.date).toLocaleString()+' · '+Math.floor(r.elapsed/60)+' min';card.append(h,desc);el.append(card)}
+  for(const r of history){const card=document.createElement('article');const h=document.createElement('strong');h.textContent=r.correct+'/'+r.total+' correct · '+r.accuracy+'%';const desc=document.createElement('p');desc.textContent=(r.release===RELEASE.revision?'':'Previous bank · ')+'Exam '+(r.examNumber||1)+' · '+(r.scope==='full'?'Full 9-passage section':r.scope==='three'?'3-passage set':'Single passage')+' · '+new Date(r.date).toLocaleString()+' · '+Math.floor(r.elapsed/60)+' min';card.append(h,desc);el.append(card)}
  }
  $('clear-history').onclick=()=>{if(!confirm('Clear locally stored CARS scores?'))return;history=[];try{localStorage.removeItem(STORE)}catch{};best();renderHistory()};
 })();
