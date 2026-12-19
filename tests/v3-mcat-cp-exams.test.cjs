@@ -86,3 +86,34 @@ test('Single-passage and discrete tutor modes, timeout auto-submission',()=>{
  now=h.session().deadline+1;h.ticks[0]();assert.equal(h.session().submitted,true);assert.equal($('results').hidden,false);
  $('new').onclick();$('scope').value='discrete';$('scope').onchange();$('start').onclick();assert.equal(h.session().answers.length,15);assert.equal($('reading-title').textContent,'Independent question');assert.equal($('figures').figures.length,0);
 });
+
+
+test('All published figure types render with captions and accessible exact data; periodic table has 118 elements',()=>{
+ class VisualNode extends Node {
+  constructor(tag){super(tag);this.open=false;}
+  querySelector(tag){for(const child of this.children){if(child.tagName===tag)return child;const sub=child.querySelector?.(tag);if(sub)return sub}return null}
+  get rows(){return this.children.filter(x=>x.tagName==='tr')}
+  get cells(){return this.children.filter(x=>x.tagName==='th'||x.tagName==='td')}
+  showModal(){this.open=true}
+  close(){this.open=false}
+ }
+ const document={body:new VisualNode('body'),createElement:t=>new VisualNode(t),createElementNS:(_,t)=>new VisualNode(t),createTextNode:t=>({textContent:t})},window={};
+ new Function('window','document',read('mcat-cp-visuals.js'))(window,document);
+ const V=window.TichorCPVisuals,forms=release().forms;
+ const rendered=new Set();
+ for(const f of forms)for(const p of f.passages){
+  const parent=new VisualNode('div'); V.renderFigures(parent,p.figures);
+  assert.equal(parent.children.length,p.figures.length);
+  p.figures.forEach((fig,i)=>{
+   const element=parent.children[i];rendered.add(fig.kind);assert.equal(element.children[0].textContent,fig.caption);
+   if(fig.kind==='table')assert.ok(element.querySelector('table'));
+   else if(fig.kind==='diagram'){assert.ok(element.querySelector('svg'));assert.ok(element.querySelector('ul'))}
+   else{assert.ok(element.querySelector('svg'));assert.ok(element.querySelector('table'))}
+  });
+ }
+ assert.ok(rendered.has('table')&&rendered.has('line')&&rendered.has('diagram'));
+ V.openPeriodicTable();assert.equal(document.body.children.length,1);const dialog=document.body.children[0];
+ assert.equal(dialog.open,true);let count=0;
+ function walk(n){if(n.attributes?.['aria-label']?.includes('atomic number'))count++;n.children?.forEach(walk)}
+ walk(dialog);assert.equal(count,118);V.openPeriodicTable();assert.equal(document.body.children.length,1);
+});
